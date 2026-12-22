@@ -1,5 +1,6 @@
 package com.logpipe.processor.listener;
 
+import com.logpipe.processor.detection.LatenessTracker;
 import com.logpipe.processor.dto.Level;
 import com.logpipe.processor.dto.LogEvent;
 import com.logpipe.processor.exception.InvalidLogEventException;
@@ -21,11 +22,13 @@ public class RawLogListener {
     private final ServiceRegistry serviceRegistry;
     private final ErrorCounter errorCounter;
     private final ErrorWindow errorWindow;
+    private final LatenessTracker latenessTracker;
 
-    public RawLogListener(ServiceRegistry serviceRegistry, ErrorCounter errorCounter, ErrorWindow errorWindow) {
+    public RawLogListener(ServiceRegistry serviceRegistry, ErrorCounter errorCounter, ErrorWindow errorWindow, LatenessTracker latenessTracker) {
         this.serviceRegistry = serviceRegistry;
         this.errorCounter = errorCounter;
         this.errorWindow = errorWindow;
+        this.latenessTracker = latenessTracker;
     }
 
     @KafkaListener(topics = "${logpipe.topic}")
@@ -49,5 +52,6 @@ public class RawLogListener {
             long errorsLastMinute = errorWindow.record(logEvent.service(), record.partition(), record.offset(), record.timestamp());
             logger.info("Errors in the last minute for {}: {}", logEvent.service(), errorsLastMinute);
         }
+        latenessTracker.track(record.partition(), record.timestamp(), System.currentTimeMillis());
     }
 }
